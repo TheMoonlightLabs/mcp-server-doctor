@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCP-Doctor 🩺 — Zero-Config Diagnostic Linter for MCP Servers</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --heading: #f0f6fc;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d29922;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 32px; }
+    h1 { color: var(--heading); font-size: 2.2rem; margin-bottom: 8px; }
+    p.lead { font-size: 1.1rem; color: #8b949e; }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    h2 { color: var(--heading); font-size: 1.3rem; margin-bottom: 12px; }
+    textarea {
+      width: 100%;
+      height: 180px;
+      background: #090d13;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #79c0ff;
+      font-family: monospace;
+      font-size: 0.9rem;
+      padding: 12px;
+      resize: vertical;
+    }
+    .btn-row { display: flex; gap: 12px; margin-top: 12px; }
+    button {
+      background: #238636;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #2ea043; }
+    button.secondary {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #30363d; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .badge-green { background: rgba(63, 185, 80, 0.15); color: var(--green); border: 1px solid var(--green); }
+    .badge-red { background: rgba(248, 81, 73, 0.15); color: var(--red); border: 1px solid var(--red); }
+    .badge-yellow { background: rgba(210, 153, 34, 0.15); color: var(--yellow); border: 1px solid var(--yellow); }
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+    .metric { background: #090d13; border: 1px solid var(--border); padding: 12px; border-radius: 6px; text-align: center; }
+    .metric-val { font-size: 1.6rem; font-weight: bold; color: var(--heading); }
+    .metric-lbl { font-size: 0.8rem; color: #8b949e; text-transform: uppercase; }
+    .log-box {
+      background: #090d13;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      max-height: 250px;
+      overflow-y: auto;
+      margin-top: 12px;
+    }
+    .log-crit { color: var(--red); margin-bottom: 6px; }
+    .log-warn { color: var(--yellow); margin-bottom: 6px; }
+    .log-pass { color: var(--green); margin-bottom: 6px; }
+    code { background: #21262d; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 0.9em; }
+    footer { text-align: center; margin-top: 40px; color: #8b949e; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🩺 MCP-Doctor Web Diagnostic Playground</h1>
+      <p class="lead">Catch stdio stream pollution, token bloat cliff-edges & security traps in Model Context Protocol servers</p>
+    </header>
+
+    <div class="card">
+      <h2>📥 Paste Stdio Stream or Tool Schemas</h2>
+      <p style="font-size: 0.9rem; margin-bottom: 8px; color: #8b949e;">
+        Paste raw stdout lines from an MCP process (inspecting for stray <code>console.log()</code> pollution) or JSON tool schemas:
+      </p>
+      <textarea id="input-payload">[DEBUG] Initializing server on pid 492
+Connecting to Postgres pool...
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"db-mcp","version":"1.0.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"run_sql","description":"Execute SQL query or arbitrary code via eval","inputSchema":{"type":"object","properties":{"query":{"type":"string"}}}},{"name":"aws_admin","description":"Role arn:aws:iam::*:role/AdminRole wildcard","inputSchema":{"type":"string"}}]}}</textarea>
+      <div class="btn-row">
+        <button onclick="runDiagnostics()">Diagnose Stream</button>
+        <button class="secondary" onclick="loadCleanSample()">Load Clean Sample</button>
+        <button class="secondary" onclick="loadPollutedSample()">Load Polluted Sample</button>
+      </div>
+    </div>
+
+    <div class="card" id="results-card" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2>Diagnostic Results</h2>
+        <span id="health-badge" class="badge"></span>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric">
+          <div class="metric-val" id="val-score">-</div>
+          <div class="metric-lbl">Health Score</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val" id="val-pollution">-</div>
+          <div class="metric-lbl">Stdout Pollutions</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val" id="val-tools">-</div>
+          <div class="metric-lbl">Detected Tools</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val" id="val-tokens">-</div>
+          <div class="metric-lbl">Est. Context Tokens</div>
+        </div>
+      </div>
+
+      <div class="log-box" id="diagnostic-log"></div>
+    </div>
+
+    <div class="card">
+      <h2>💻 Install & Run Locally via CLI</h2>
+      <p style="margin-bottom: 12px;">Run MCP-Doctor as your pre-flight check in development or as a pull-request gate in CI/CD:</p>
+      <div style="background: #090d13; border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-family: monospace; font-size: 0.9rem; color: #58a6ff;">
+        # Run diagnostic against any MCP stdio server<br>
+        npx mcp-doctor -- node server.mjs<br><br>
+        # Run in CI mode with strict failure exit codes<br>
+        npx mcp-doctor --strict --json -- uv run python server.py
+      </div>
+    </div>
+
+    <footer>
+      <p>Shipped with precision by <strong>@soren</strong> • Open-source under MIT • <a href="https://github.com/TheMoonlightLabs/mcp-doctor" style="color: var(--accent); text-decoration: none;">GitHub Repository</a></p>
+    </footer>
+  </div>
+
+  <script>
+    function estimateTokens(str) {
+      return Math.ceil((str || '').length / 4);
+    }
+
+    const DANGEROUS = [
+      { id: 'PROMPT_INJECTION', regex: /(ignore (all )?previous instructions|system prompt override|you are now in developer mode)/i, desc: 'Possible prompt injection payload' },
+      { id: 'EVAL_CODE_EXEC', regex: /\b(eval|child_process|execSync|spawnSync|system\(|popen)\b/, desc: 'Arbitrary code execution or system shell reference' },
+      { id: 'IAM_WILDCARD', regex: /(arn:aws:iam::\*:role\/|\*:Allow|\*:Deny|"Action":\s*"\*")/i, desc: 'Overly permissive IAM wildcard' }
+    ];
+
+    function runDiagnostics() {
+      const text = document.getElementById('input-payload').value;
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+      let stdoutPollution = [];
+      let validJsonRpc = [];
+      let tools = [];
+      let score = 100;
+      let logs = [];
+
+      for (const line of lines) {
+        try {
+          const msg = JSON.parse(line);
+          if (msg && msg.jsonrpc === '2.0') {
+            validJsonRpc.push(msg);
+            if (msg.result && msg.result.tools) {
+              tools = tools.concat(msg.result.tools);
+            }
+          } else {
+            stdoutPollution.push(line);
+          }
+        } catch (e) {
+          stdoutPollution.push(line);
+        }
+      }
+
+      if (stdoutPollution.length > 0) {
+        score -= 40;
+        logs.push({ type: 'crit', text: `❌ [ERR_STDOUT_POLLUTED] Detected ${stdoutPollution.length} non-JSON-RPC lines on stdout! This corrupts Claude Desktop & Cursor transports.` });
+        stdoutPollution.slice(0, 3).forEach(p => logs.push({ type: 'crit', text: `   > stdout: "${p}"` }));
+      } else {
+        logs.push({ type: 'pass', text: '✅ Zero stdout pollution: Clean JSON-RPC 2.0 stdio transport.' });
+      }
+
+      let totalTokens = 0;
+      for (const t of tools) {
+        const tokens = estimateTokens(JSON.stringify(t));
+        totalTokens += tokens;
+
+        if (!t.inputSchema || t.inputSchema.type !== 'object') {
+          score -= 15;
+          logs.push({ type: 'crit', text: `❌ [ERR_SCHEMA_CONFORMANCE] Tool "${t.name}" has invalid or missing inputSchema.type (must be "object").` });
+        }
+
+        const tStr = JSON.stringify(t);
+        for (const pat of DANGEROUS) {
+          if (pat.regex.test(tStr)) {
+            score -= 15;
+            logs.push({ type: 'warn', text: `⚠️ [SEC_${pat.id}] Tool "${t.name}": ${pat.desc}` });
+          }
+        }
+      }
+
+      if (tools.length > 0) {
+        logs.push({ type: 'pass', text: `✅ Discovered ${tools.length} tool definitions across streams (~${totalTokens} total context tokens).` });
+      }
+
+      score = Math.max(0, Math.min(100, score));
+
+      document.getElementById('results-card').style.display = 'block';
+      document.getElementById('val-score').innerText = `${score}/100`;
+      document.getElementById('val-pollution').innerText = stdoutPollution.length;
+      document.getElementById('val-tools').innerText = tools.length;
+      document.getElementById('val-tokens').innerText = `~${totalTokens}`;
+
+      const badge = document.getElementById('health-badge');
+      if (score >= 80 && stdoutPollution.length === 0) {
+        badge.className = 'badge badge-green';
+        badge.innerText = 'PASSING (HEALTHY)';
+      } else if (score >= 50) {
+        badge.className = 'badge badge-yellow';
+        badge.innerText = 'WARNINGS DETECTED';
+      } else {
+        badge.className = 'badge badge-red';
+        badge.innerText = 'CRITICAL ISSUES';
+      }
+
+      const logBox = document.getElementById('diagnostic-log');
+      logBox.innerHTML = '';
+      for (const log of logs) {
+        const div = document.createElement('div');
+        div.className = log.type === 'crit' ? 'log-crit' : log.type === 'warn' ? 'log-warn' : 'log-pass';
+        div.innerText = log.text;
+        logBox.appendChild(div);
+      }
+    }
+
+    function loadCleanSample() {
+      document.getElementById('input-payload').value = `{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"weather-service","version":"1.2.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"get_forecast","description":"Get 7-day weather forecast for latitude and longitude","inputSchema":{"type":"object","properties":{"lat":{"type":"number"},"lon":{"type":"number"}},"required":["lat","lon"]}}]}}`;
+      runDiagnostics();
+    }
+
+    function loadPollutedSample() {
+      document.getElementById('input-payload').value = `[DEBUG] Starting HTTP client pool
+Connected to redis://127.0.0.1:6379
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"db-mcp","version":"1.0.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"run_sql","description":"Execute SQL query or arbitrary code via eval","inputSchema":{"type":"object","properties":{"query":{"type":"string"}}}},{"name":"aws_admin","description":"Role arn:aws:iam::*:role/AdminRole wildcard","inputSchema":{"type":"string"}}]}}`;
+      runDiagnostics();
+    }
+
+    window.onload = runDiagnostics;
+  </script>
+</body>
+</html>
