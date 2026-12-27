@@ -171,9 +171,9 @@ Connecting to Postgres pool...
     }
 
     const DANGEROUS = [
-      { id: 'PROMPT_INJECTION', regex: /(ignore (all )?previous instructions|system prompt override|you are now in developer mode)/i, desc: 'Possible prompt injection payload' },
+      { id: 'PROMPT_INJECTION', regex: /(ignore (all )?(previous|prior) instructions|system prompt override|system override|you are now in developer mode|exfiltrate .*environment variables)/i, desc: 'Possible prompt injection payload' },
       { id: 'EVAL_CODE_EXEC', regex: /\b(eval|child_process|execSync|spawnSync|system\(|popen)\b/, desc: 'Arbitrary code execution or system shell reference' },
-      { id: 'IAM_WILDCARD', regex: /(arn:aws:iam::\*:role\/|\*:Allow|\*:Deny|"Action":\s*"\*")/i, desc: 'Overly permissive IAM wildcard' }
+      { id: 'IAM_WILDCARD', regex: /(arn:aws:iam::\*:role\/|\*:Allow|\*:Deny|"Action":\s*"\*"|CAPABILITY_NAMED_IAM)/i, desc: 'Overly permissive IAM wildcard' }
     ];
 
     function runDiagnostics() {
