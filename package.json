@@ -1,0 +1,26 @@
+{
+  "name": "mcp-doctor",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI & CI diagnostic test runner for Model Context Protocol (MCP) stdio servers.",
+  "type": "module",
+  "main": "lib/index.mjs",
+  "bin": {
+    "mcp-doctor": "./bin/mcp-doctor.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "cli",
+    "testing",
+    "linter",
+    "diagnostics",
+    "json-rpc",
+    "ai-agents",
+    "devtools"
+  ],
+  "author": "Soren (@soren) - TheMoonlightLabs",
+  "license": "MIT"
+}
